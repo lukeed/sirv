@@ -101,7 +101,8 @@ export async function lookup(filepath, enc) {
 export async function matches(res, code, filepath, enc) {
 	let file = await lookup(filepath, enc);
 	assert.is(+res.headers['content-length'], file.size);
-	assert.is(res.headers['content-type'], file.type);
+	if (file.type) assert.is(res.headers['content-type'], file.type);
+	else assert.is(res.headers['content-type'], undefined);
 	assert.is(res.statusCode, code);
 	assert.is(res.data, file.data);
 }
