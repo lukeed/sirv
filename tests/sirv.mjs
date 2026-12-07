@@ -70,6 +70,54 @@ basic.run();
 
 // ---
 
+const headers = suite('headers');
+
+headers('should not send an empty "Content-Type" for files without a known extension :: dev', async () => {
+	await utils.write('noext', 'hello');
+	await utils.write('weird.unknownext', 'hello');
+
+	let server = utils.http({ dev: true });
+
+	try {
+		let res1 = await server.send('GET', '/noext');
+		assert.is(res1.headers['content-type'], undefined);
+		assert.is(res1.statusCode, 200);
+
+		let res2 = await server.send('GET', '/weird.unknownext');
+		assert.is(res2.headers['content-type'], undefined);
+		assert.is(res2.statusCode, 200);
+	} finally {
+		server.close();
+		await utils.remove('noext');
+		await utils.remove('weird.unknownext');
+	}
+});
+
+headers('should not send an empty "Content-Type" for files without a known extension :: prod', async () => {
+	await utils.write('noext', 'hello');
+	await utils.write('weird.unknownext', 'hello');
+
+	let server = utils.http({ dev: false });
+
+	try {
+		let res1 = await server.send('GET', '/noext');
+		assert.is(res1.headers['content-type'], undefined);
+		assert.is(res1.statusCode, 200);
+
+		let res2 = await server.send('GET', '/weird.unknownext');
+		assert.is(res2.headers['content-type'], undefined);
+		assert.is(res2.statusCode, 200);
+	} finally {
+		server.close();
+		await utils.remove('noext');
+		await utils.remove('weird.unknownext');
+	}
+});
+
+headers.run();
+
+// ---
+
 const encode = suite('URI encoding');
 
 encode('should work when the request path contains accented characters :: dev', async () => {

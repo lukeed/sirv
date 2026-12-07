@@ -108,11 +108,11 @@ function toHeaders(name, stats, isEtag) {
 
 	let headers = {
 		'Content-Length': stats.size,
-		'Content-Type': ctype,
 		'Last-Modified': stats.mtime.toUTCString(),
 	};
 
 	if (enc) headers['Content-Encoding'] = enc;
+	if (ctype) headers['Content-Type'] = ctype;
 	if (isEtag) headers['ETag'] = `W/"${stats.size}-${stats.mtime.getTime()}"`;
 
 	return headers;
