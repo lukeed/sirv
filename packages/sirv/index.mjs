@@ -111,8 +111,8 @@ function toHeaders(name, stats, isEtag) {
 		'Last-Modified': stats.mtime.toUTCString(),
 	};
 
-	if (ctype) headers['Content-Type'] = ctype;
 	if (enc) headers['Content-Encoding'] = enc;
+	if (ctype) headers['Content-Type'] = ctype;
 	if (isEtag) headers['ETag'] = `W/"${stats.size}-${stats.mtime.getTime()}"`;
 
 	return headers;
