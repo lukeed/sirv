@@ -73,12 +73,23 @@ function send(req, res, file, stats, headers) {
 	if (req.headers.range) {
 		code = 206;
 		let [x, y] = req.headers.range.replace('bytes=', '').split('-');
-		let end = opts.end = parseInt(y, 10) || stats.size - 1;
-		let start = opts.start = parseInt(x, 10) || 0;
+		let end = stats.size - 1;
+		let start = parseInt(x, 10) || 0;
+
+		if (!x && y) {
+			// suffix-byte-range-spec, eg; `bytes=-3` is the final 3 bytes
+			let suffix = parseInt(y, 10);
+			start = suffix > 0 ? Math.max(stats.size - suffix, 0) : stats.size;
+		} else if (y) {
+			end = parseInt(y, 10);
+		}
 
 		if (end >= stats.size) {
 			end = stats.size - 1;
 		}
+
+		opts.start = start;
+		opts.end = end;
 
 		if (start >= stats.size || end < start) {
 			res.setHeader('Content-Range', `bytes */${stats.size}`);
