@@ -1119,6 +1119,56 @@ ranges('should assume the end-value is final byte when not included :: full', as
 	}
 });
 
+ranges('should send the requested "Range" slice :: suffix', async () => {
+	let server = utils.http();
+
+	try {
+		let headers = { Range: 'bytes=-3' };
+		let file = await utils.lookup('bundle.67329.js', 'utf8');
+		let res = await server.send('GET', '/bundle.67329.js', { headers });
+
+		assert.is(res.statusCode, 206);
+		assert.is(res.headers['content-length'], '3');
+		assert.is(res.headers['accept-ranges'], 'bytes');
+		assert.is(res.headers['content-range'], `bytes ${file.size - 3}-${file.size - 1}/${file.size}`);
+		assert.is(res.data, file.data.slice(-3));
+	} finally {
+		server.close();
+	}
+});
+
+ranges('should send the full file when suffix range exceeds file size', async () => {
+	let server = utils.http();
+
+	try {
+		let headers = { Range: 'bytes=-123456' };
+		let file = await utils.lookup('bundle.67329.js', 'utf8');
+		let res = await server.send('GET', '/bundle.67329.js', { headers });
+
+		assert.is(res.statusCode, 206);
+		assert.is(res.headers['content-length'], `${file.size}`);
+		assert.is(res.headers['content-range'], `bytes 0-${file.size - 1}/${file.size}`);
+		assert.is(res.data, file.data);
+	} finally {
+		server.close();
+	}
+});
+
+ranges('should throw `416` when suffix range is zero', async () => {
+	let server = utils.http();
+
+	try {
+		let headers = { Range: 'bytes=-0' };
+		let file = await utils.lookup('bundle.67329.js', 'utf8');
+		await server.send('GET', '/bundle.67329.js', { headers }).catch(err => {
+			assert.is(err.headers['content-range'], `bytes */${file.size}`);
+			assert.is(err.statusCode, 416);
+		});
+	} finally {
+		server.close();
+	}
+});
+
 ranges('should throw `416` when range start cannot be met (overflow)', async () => {
 	let server = utils.http();
 
