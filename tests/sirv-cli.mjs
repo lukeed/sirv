@@ -19,7 +19,7 @@ help('--help', () => {
         $ sirv [dir] [options]
 
       Options
-        -D, --dev          Enable "dev" mode
+        -D, --dev          Look up files on each request instead of using the startup cache
         -e, --etag         Enable "ETag" header
         -d, --dotfiles     Enable dotfile asset requests
         -c, --cors         Enable "CORS" headers to allow any origin requestor

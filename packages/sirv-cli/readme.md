@@ -45,7 +45,7 @@ $ sirv --help
     $ sirv [dir] [options]
 
   Options
-    -D, --dev          Enable "dev" mode
+    -D, --dev          Look up files on each request instead of using the startup cache
     -e, --etag         Enable "ETag" header
     -d, --dotfiles     Enable dotfile asset requests
     -c, --cors         Enable "CORS" headers to allow any origin requestor
@@ -74,6 +74,12 @@ $ sirv --help
     $ sirv --host --dev
 
 ```
+
+## Development Mode
+
+With `--dev`, Sirv checks the file system on each request so it can serve files added after startup. By default, it scans the directory once at startup and caches the file list and metadata.
+
+Development mode does not watch files or reload your browser. Refresh the page to request the latest files.
 
 ## Network Access
 
