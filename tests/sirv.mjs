@@ -621,17 +621,17 @@ dotfiles('should reject hidden files by default (dev: true)', async () => {
 	let server = utils.http({ dev: true });
 
 	try {
-		await server.send('GET', '/.hello').catch(err => {
-			assert.is(err.statusCode, 404);
-		});
+		for (let path of ['/.hello', '/foo/.world', '/.hello.txt']) {
+			try {
+				await server.send('GET', path);
+				assert.unreachable(`expected 404 for ${path}`);
+			} catch (err) {
+				assert.is(err.statusCode, 404);
+			}
+		}
 
-		await server.send('GET', '/foo/.world').catch(err => {
-			assert.is(err.statusCode, 404);
-		});
-
-		await server.send('GET', '/.hello.txt').catch(err => {
-			assert.is(err.statusCode, 404);
-		});
+		let res = await server.send('GET', '/.well-known/example');
+		await utils.matches(res, 200, '.well-known/example', 'utf8');
 	} finally {
 		server.close();
 	}
