@@ -35,12 +35,18 @@ function viaCache(cache, uri, extns) {
 	}
 }
 
-function viaLocal(dir, isEtag, uri, extns) {
+function viaLocal(dir, isEtag, dotfiles, uri, extns) {
 	let i=0, arr=toAssume(uri, extns);
 	let abs, stats, name, headers;
 	for (; i < arr.length; i++) {
+		name = arr[i];
+
+		if (!dotfiles && !/^\/.well-known[\\/]/.test(name) && /(^\/\.|[\\/]\.)/.test(name)) {
+			continue;
+		}
+
 		abs = normalize(
-			join(dir, name=arr[i])
+			join(dir, name)
 		);
 
 		if (abs.startsWith(dir) && fs.existsSync(abs)) {
@@ -164,7 +170,7 @@ export default function (dir, opts={}) {
 		});
 	}
 
-	let lookup = opts.dev ? viaLocal.bind(0, dir + sep, isEtag) : viaCache.bind(0, FILES);
+	let lookup = opts.dev ? viaLocal.bind(0, dir + sep, isEtag, !!opts.dotfiles) : viaCache.bind(0, FILES);
 
 	return function (req, res, next) {
 		let extns = [''];
