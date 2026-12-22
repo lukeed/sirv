@@ -6,6 +6,22 @@ import { lookup } from 'mrmime';
 
 const noop = () => {};
 
+function isAccepted(val, names) {
+	let star;
+	let parts = val.toLowerCase().split(',');
+	for (let i=0; i < parts.length; i++) {
+		let [name, ...params] = parts[i].trim().split(';');
+		let q = 1;
+		for (let j=0; j < params.length; j++) {
+			let param = params[j].trim();
+			if (param.startsWith('q=')) q = parseFloat(param.slice(2)) || 0;
+		}
+		if (names.includes(name.trim())) return q > 0;
+		if (name.trim() === '*') star = q;
+	}
+	return star > 0;
+}
+
 function isMatch(uri, arr) {
 	for (let i=0; i < arr.length; i++) {
 		if (arr[i].test(uri)) return true;
@@ -170,8 +186,8 @@ export default function (dir, opts={}) {
 		let extns = [''];
 		let pathname = parse(req).pathname;
 		let val = req.headers['accept-encoding'] || '';
-		if (gzips && val.includes('gzip')) extns.unshift(...gzips);
-		if (brots && /(br|brotli)/i.test(val)) extns.unshift(...brots);
+		if (gzips && isAccepted(val, ['gzip'])) extns.unshift(...gzips);
+		if (brots && isAccepted(val, ['br', 'brotli'])) extns.unshift(...brots);
 		extns.push(...extensions); // [...br, ...gz, orig, ...exts]
 
 		if (pathname.indexOf('%') !== -1) {

@@ -933,6 +933,42 @@ gzip('should defer to brotli when "Accept-Encoding" allows both', async () => {
 	}
 });
 
+gzip('should respect "Accept-Encoding" weights and wildcards', async () => {
+	let server = utils.http({ gzip: true, brotli: true });
+
+	try {
+		// q=0 means the encoding is not acceptable, even with a wildcard
+		for (let value of ['gzip;q=0', 'br;q=0, gzip;q=0', 'xgzip']) {
+			let headers = { 'Accept-Encoding': value };
+			await server.send('GET', '/data.js', { headers }).catch(err => {
+				assert.is(err.statusCode, 404, `does not serve compressed file for "${value}"`);
+			});
+		}
+
+		let res1 = await server.send('GET', '/data.js', {
+			headers: { 'Accept-Encoding': 'br;q=0, gzip' }
+		});
+		assert.is(res1.headers['content-encoding'], 'gzip', 'falls back to gzip when brotli is refused');
+
+		let res2 = await server.send('GET', '/data.js', {
+			headers: { 'Accept-Encoding': '*' }
+		});
+		assert.is(res2.headers['content-encoding'], 'br', 'wildcard accepts brotli');
+
+		let res3 = await server.send('GET', '/data.js', {
+			headers: { 'Accept-Encoding': 'GZIP' }
+		});
+		assert.is(res3.headers['content-encoding'], 'gzip', 'encoding names are case-insensitive');
+
+		let res4 = await server.send('GET', '/data.js', {
+			headers: { 'Accept-Encoding': 'gzip;q=0, *;q=1' }
+		});
+		assert.is(res4.headers['content-encoding'], 'br', 'explicit q=0 overrides wildcard for gzip only');
+	} finally {
+		server.close();
+	}
+});
+
 gzip.run();
 
 // ---
