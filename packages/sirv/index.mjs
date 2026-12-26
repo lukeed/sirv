@@ -1,4 +1,5 @@
 import * as fs from 'node:fs';
+import { pipeline } from 'node:stream';
 import { join, normalize, resolve, sep } from 'node:path';
 import { totalist } from 'totalist/sync';
 import { parse } from '@polka/url';
@@ -92,7 +93,11 @@ function send(req, res, file, stats, headers) {
 	}
 
 	res.writeHead(code, headers);
-	fs.createReadStream(file, opts).pipe(res);
+	if (req.method === 'HEAD') return res.end();
+	// `pipeline` destroys both streams on error (eg. a cached file that
+	// was deleted after startup) or client abort, instead of crashing
+	// the process with an unhandled ReadStream "error" event.
+	pipeline(fs.createReadStream(file, opts), res, noop);
 }
 
 const ENCODING = {
