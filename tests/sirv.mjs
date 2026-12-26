@@ -1341,3 +1341,43 @@ onNoMatch('should be called instead of default 404 response', async () => {
 });
 
 onNoMatch.run();
+
+// ---
+
+const stream = suite('stream');
+
+stream('should not crash when a cached file is deleted after startup', async () => {
+	await utils.write('gone.txt', 'hello there');
+	let server = utils.http({ dev: false });
+
+	try {
+		let res1 = await server.send('GET', '/gone.txt');
+		assert.is(res1.statusCode, 200);
+		assert.is(res1.data, 'hello there');
+
+		await utils.remove('gone.txt');
+
+		// HEAD is answered from the cached headers, without opening the file
+		let res2 = await server.send('HEAD', '/gone.txt');
+		assert.is(res2.statusCode, 200);
+		assert.is(res2.headers['content-length'], '11');
+		assert.is(res2.data, '');
+
+		// GET fails the request instead of crashing the process
+		let failed = false;
+		try {
+			await server.send('GET', '/gone.txt');
+		} catch (err) {
+			failed = true;
+		}
+		assert.ok(failed, 'request for deleted file should fail');
+
+		// server is still alive for other files
+		let res3 = await server.send('GET', '/sw.js');
+		assert.is(res3.statusCode, 200);
+	} finally {
+		server.close();
+	}
+});
+
+stream.run();
