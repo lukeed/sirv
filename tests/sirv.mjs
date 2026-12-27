@@ -1341,3 +1341,65 @@ onNoMatch('should be called instead of default 404 response', async () => {
 });
 
 onNoMatch.run();
+
+// ---
+
+const disconnect = suite('disconnect');
+
+disconnect('should close the file when client disconnects mid-response', async () => {
+	await utils.write('big.bin', Buffer.alloc(20 * 1024 * 1024));
+	let handler = utils.setup();
+	let source, server;
+
+	try {
+		await new Promise((resolve, reject) => {
+			let timer = setTimeout(reject, 2000, new Error('file was not closed'));
+			server = http.createServer((req, res) => {
+				res.once('pipe', stream => {
+					source = stream;
+					stream.once('close', () => {
+						clearTimeout(timer);
+						resolve();
+					});
+				});
+				handler(req, res);
+			});
+			let req = http.get(utils.listen(server) + '/big.bin', res => {
+				res.on('error', () => {}); // aborted
+				res.destroy();
+			});
+			req.on('error', () => {}); // aborted
+		});
+		assert.is(source.destroyed, true);
+		assert.ok(source.bytesRead < 20 * 1024 * 1024, 'aborted early');
+	} finally {
+		if (source) source.destroy();
+		server.close();
+		await utils.remove('big.bin');
+	}
+});
+
+disconnect('should not open the file if client already disconnected', async () => {
+	let handler = utils.setup();
+	let piped = false, server;
+
+	try {
+		await new Promise(resolve => {
+			server = http.createServer((req, res) => {
+				res.once('pipe', () => (piped = true));
+				res.once('close', () => {
+					handler(req, res);
+					resolve();
+				});
+				client.destroy();
+			});
+			let client = http.get(utils.listen(server) + '/test.svg');
+			client.on('error', () => {}); // aborted
+		});
+		assert.is(piped, false);
+	} finally {
+		server.close();
+	}
+});
+
+disconnect.run();
