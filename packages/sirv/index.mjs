@@ -91,8 +91,15 @@ function send(req, res, file, stats, headers) {
 		headers['Accept-Ranges'] = 'bytes';
 	}
 
+	// client already disconnected; the close event will not fire again
+	if (res.destroyed) return;
+
 	res.writeHead(code, headers);
-	fs.createReadStream(file, opts).pipe(res);
+
+	let stream = fs.createReadStream(file, opts);
+	// pipe() does not destroy its source if the client disconnects
+	res.once('close', () => stream.destroy());
+	stream.pipe(res);
 }
 
 const ENCODING = {
