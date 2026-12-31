@@ -160,7 +160,11 @@ export default function (dir, opts={}) {
 			let headers = toHeaders(name, stats, isEtag);
 			if (cc) headers['Cache-Control'] = cc;
 
-			FILES['/' + name.normalize().replace(/\\+/g, '/')] = { abs, stats, headers };
+			let key = '/' + name.replace(/\\+/g, '/');
+			FILES[key] = { abs, stats, headers };
+			let normalized = key.normalize();
+			// Keep normalized aliases without replacing exact filenames.
+			if (!FILES[normalized]) FILES[normalized] = FILES[key];
 		});
 	}
 

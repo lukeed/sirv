@@ -1,5 +1,6 @@
 import { suite } from 'uvu';
 import * as http from 'node:http';
+import { readFile } from 'node:fs/promises';
 import * as assert from 'uvu/assert';
 import sirv from '../packages/sirv/index.mjs';
 import * as utils from './helpers.mjs';
@@ -223,6 +224,52 @@ encode('should not treat "/foo%2Fbar.txt" the same as "/foo.bar.txt" path :: pro
 		assert.is(res2.statusCode, 404);
 	} finally {
 		server.close();
+	}
+});
+
+for (let dev of [true, false]) {
+	encode(`should serve decomposed Unicode filenames :: ${dev ? 'dev' : 'prod'}`, async () => {
+		let name = 'foobar-cafe\u0301.txt';
+		await utils.write(name, 'decomposed filename');
+		let server = utils.http({ dev });
+
+		try {
+			for (let path of [name, encodeURIComponent(name)]) {
+				let res = await server.send('GET', '/' + path);
+				assert.is(res.statusCode, 200);
+				assert.is(res.data, 'decomposed filename');
+			}
+			if (!dev) {
+				let res = await server.send('GET', '/' + name.normalize());
+				assert.is(res.data, 'decomposed filename');
+			}
+		} finally {
+			server.close();
+			await utils.remove(name);
+		}
+	});
+}
+
+encode('should prefer exact filenames over normalized aliases :: prod', async () => {
+	let names = ['foobar-caf\u00e9.txt', 'foobar-cafe\u0301.txt', 'foobar-K.txt', 'foobar-\u212a.txt'];
+	let paths = [];
+	for (let name of names) paths.push(await utils.write(name, name));
+	let server = utils.http({ dev: false });
+
+	try {
+		for (let i=0; i < names.length; i++) {
+			let res = await server.send('GET', '/' + encodeURIComponent(names[i]));
+			assert.is(res.statusCode, 200);
+			// Some filesystems treat these names as the same file.
+			assert.is(res.data, await readFile(paths[i], 'utf8'));
+		}
+	} finally {
+		server.close();
+		for (let name of names) {
+			await utils.remove(name).catch(err => {
+				if (err.code !== 'ENOENT') throw err;
+			});
+		}
 	}
 });
 
